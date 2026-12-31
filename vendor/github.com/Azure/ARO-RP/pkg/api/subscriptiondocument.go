@@ -15,19 +15,33 @@ func (c *SubscriptionDocuments) String() string {
 	return encodeJSON(c)
 }
 
+func (c *SubscriptionDocuments) GetCount() int {
+	if c == nil {
+		return 0
+	}
+	return c.Count
+}
+
+func (c *SubscriptionDocuments) Docs() []*SubscriptionDocument {
+	if c == nil {
+		return []*SubscriptionDocument{}
+	}
+	return c.SubscriptionDocuments
+}
+
 // SubscriptionDocument represents a subscription document.
 // pkg/database/cosmosdb requires its definition.
 type SubscriptionDocument struct {
 	MissingFields
 
-	ID          string                 `json:"id,omitempty"`
-	ResourceID  string                 `json:"_rid,omitempty"`
-	Timestamp   int                    `json:"_ts,omitempty"`
-	Self        string                 `json:"_self,omitempty"`
-	ETag        string                 `json:"_etag,omitempty" deep:"-"`
-	Attachments string                 `json:"_attachments,omitempty"`
-	LSN         int                    `json:"_lsn,omitempty"`
-	Metadata    map[string]interface{} `json:"_metadata,omitempty"`
+	ID          string         `json:"id,omitempty"`
+	ResourceID  string         `json:"_rid,omitempty"`
+	Timestamp   int            `json:"_ts,omitempty"`
+	Self        string         `json:"_self,omitempty"`
+	ETag        string         `json:"_etag,omitempty" deep:"-"`
+	Attachments string         `json:"_attachments,omitempty"`
+	LSN         int            `json:"_lsn,omitempty"`
+	Metadata    map[string]any `json:"_metadata,omitempty"`
 
 	LeaseOwner   string `json:"leaseOwner,omitempty"`
 	LeaseExpires int    `json:"leaseExpires,omitempty"`
@@ -40,4 +54,8 @@ type SubscriptionDocument struct {
 
 func (c *SubscriptionDocument) String() string {
 	return encodeJSON(c)
+}
+
+func (c *SubscriptionDocument) GetKey() string {
+	return c.ID
 }

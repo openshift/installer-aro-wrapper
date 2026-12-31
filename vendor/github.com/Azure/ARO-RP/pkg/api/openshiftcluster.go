@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"
-	"github.com/Azure/go-autorest/autorest/date"
 )
 
 // OpenShiftCluster represents an OpenShift cluster
@@ -22,12 +21,12 @@ type OpenShiftCluster struct {
 	Name       string                     `json:"name,omitempty"`
 	Type       string                     `json:"type,omitempty"`
 	Location   string                     `json:"location,omitempty"`
-	SystemData SystemData                 `json:"systemData,omitempty"`
+	SystemData SystemData                 `json:"systemData"`
 	Tags       map[string]string          `json:"tags,omitempty"`
-	Properties OpenShiftClusterProperties `json:"properties,omitempty"`
+	Properties OpenShiftClusterProperties `json:"properties"`
 	Identity   *ManagedServiceIdentity    `json:"managedServiceIdentity,omitempty"`
 
-	//this property is used in the enrichers. Should not be marshalled
+	// this property is used in the enrichers. Should not be marshalled
 	Lock sync.Mutex `json:"-"`
 }
 
@@ -59,6 +58,27 @@ func (oc *OpenShiftCluster) ClusterMsiResourceId() (*arm.ResourceID, error) {
 // Identity.UserAssignedIdentities is non-nil and non-empty.
 func (oc *OpenShiftCluster) HasUserAssignedIdentities() bool {
 	return oc.Identity != nil && oc.Identity.UserAssignedIdentities != nil && len(oc.Identity.UserAssignedIdentities) > 0
+}
+
+func (oc *OpenShiftCluster) PutRegistryProfile(registryProfile *RegistryProfile) {
+	for i, _existingRegistryProfile := range oc.Properties.RegistryProfiles {
+		if _existingRegistryProfile.Name == registryProfile.Name {
+			oc.Properties.RegistryProfiles[i] = registryProfile
+			return
+		}
+	}
+
+	oc.Properties.RegistryProfiles = append(oc.Properties.RegistryProfiles, registryProfile)
+}
+
+func (oc *OpenShiftCluster) GetRegistryProfile(name string) *RegistryProfile {
+	for i, registryProfile := range oc.Properties.RegistryProfiles {
+		if registryProfile.Name == name {
+			return oc.Properties.RegistryProfiles[i]
+		}
+	}
+
+	return nil
 }
 
 // CreatedByType by defines user type, which executed the request
@@ -144,7 +164,7 @@ type OpenShiftClusterProperties struct {
 	// Only new clusters have this set
 	Zones []string `json:"zones,omitempty"`
 
-	CreatedAt time.Time `json:"createdAt,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy is the RP version (Git commit hash) that created this cluster
 	CreatedBy string `json:"createdBy,omitempty"`
@@ -153,19 +173,19 @@ type OpenShiftClusterProperties struct {
 	// admin updated this cluster
 	ProvisionedBy string `json:"provisionedBy,omitempty"`
 
-	ClusterProfile ClusterProfile `json:"clusterProfile,omitempty"`
+	ClusterProfile ClusterProfile `json:"clusterProfile"`
 
-	FeatureProfile FeatureProfile `json:"featureProfile,omitempty"`
+	FeatureProfile FeatureProfile `json:"featureProfile"`
 
-	ConsoleProfile ConsoleProfile `json:"consoleProfile,omitempty"`
+	ConsoleProfile ConsoleProfile `json:"consoleProfile"`
 
 	ServicePrincipalProfile *ServicePrincipalProfile `json:"servicePrincipalProfile,omitempty"`
 
 	PlatformWorkloadIdentityProfile *PlatformWorkloadIdentityProfile `json:"platformWorkloadIdentityProfile,omitempty"`
 
-	NetworkProfile NetworkProfile `json:"networkProfile,omitempty"`
+	NetworkProfile NetworkProfile `json:"networkProfile"`
 
-	MasterProfile MasterProfile `json:"masterProfile,omitempty"`
+	MasterProfile MasterProfile `json:"masterProfile"`
 
 	// WorkerProfiles is used to store the worker profile data that was sent in the api request
 	WorkerProfiles []WorkerProfile `json:"workerProfiles,omitempty"`
@@ -173,7 +193,7 @@ type OpenShiftClusterProperties struct {
 	// WorkerProfilesStatus is used to store the enriched worker profile data
 	WorkerProfilesStatus []WorkerProfile `json:"workerProfilesStatus,omitempty" swagger:"readOnly"`
 
-	APIServerProfile APIServerProfile `json:"apiserverProfile,omitempty"`
+	APIServerProfile APIServerProfile `json:"apiserverProfile"`
 
 	IngressProfiles []IngressProfile `json:"ingressProfiles,omitempty"`
 
@@ -201,7 +221,7 @@ type OpenShiftClusterProperties struct {
 
 	RegistryProfiles []*RegistryProfile `json:"registryProfiles,omitempty"`
 
-	HiveProfile HiveProfile `json:"hiveProfile,omitempty"`
+	HiveProfile HiveProfile `json:"hiveProfile"`
 
 	MaintenanceState MaintenanceState `json:"maintenanceState,omitempty"`
 }
@@ -241,11 +261,12 @@ const (
 	// Maintenance tasks that perform work on the cluster
 	//
 
-	MaintenanceTaskEverything          MaintenanceTask = "Everything"
-	MaintenanceTaskOperator            MaintenanceTask = "OperatorUpdate"
-	MaintenanceTaskRenewCerts          MaintenanceTask = "CertificatesRenewal"
-	MaintenanceTaskSyncClusterObject   MaintenanceTask = "SyncClusterObject"
-	MaintenanceTaskMigrateLoadBalancer MaintenanceTask = "MigrateLoadBalancer"
+	MaintenanceTaskEverything           MaintenanceTask = "Everything"
+	MaintenanceTaskOperator             MaintenanceTask = "OperatorUpdate"
+	MaintenanceTaskRenewCerts           MaintenanceTask = "CertificatesRenewal"
+	MaintenanceTaskSyncClusterObject    MaintenanceTask = "SyncClusterObject"
+	MaintenanceTaskMigrateLoadBalancer  MaintenanceTask = "MigrateLoadBalancer"
+	MaintenanceTaskSyncPreconfiguredNSG MaintenanceTask = "SyncPreconfiguredNSG"
 
 	//
 	// Maintenance tasks for updating customer maintenance signals
@@ -269,6 +290,7 @@ func (t MaintenanceTask) IsMaintenanceOngoingTask() bool {
 		(t == MaintenanceTaskRenewCerts) ||
 		(t == MaintenanceTaskSyncClusterObject) ||
 		(t == MaintenanceTaskMigrateLoadBalancer) ||
+		(t == MaintenanceTaskSyncPreconfiguredNSG) ||
 		(t == "")
 	return result
 }
@@ -476,6 +498,7 @@ const (
 	VMSizeStandardD8sV5  VMSize = "Standard_D8s_v5"
 	VMSizeStandardD16sV5 VMSize = "Standard_D16s_v5"
 	VMSizeStandardD32sV5 VMSize = "Standard_D32s_v5"
+	VMSizeStandardD48sV5 VMSize = "Standard_D48s_v5"
 	VMSizeStandardD64sV5 VMSize = "Standard_D64s_v5"
 	VMSizeStandardD96sV5 VMSize = "Standard_D96s_v5"
 
@@ -497,6 +520,7 @@ const (
 	VMSizeStandardD8dsV5  VMSize = "Standard_D8ds_v5"
 	VMSizeStandardD16dsV5 VMSize = "Standard_D16ds_v5"
 	VMSizeStandardD32dsV5 VMSize = "Standard_D32ds_v5"
+	VMSizeStandardD48dsV5 VMSize = "Standard_D48ds_v5"
 	VMSizeStandardD64dsV5 VMSize = "Standard_D64ds_v5"
 	VMSizeStandardD96dsV5 VMSize = "Standard_D96ds_v5"
 
@@ -649,6 +673,7 @@ var (
 	VMSizeStandardD8sV5Struct  = VMSizeStruct{CoreCount: 8, Family: standardDSv5}
 	VMSizeStandardD16sV5Struct = VMSizeStruct{CoreCount: 16, Family: standardDSv5}
 	VMSizeStandardD32sV5Struct = VMSizeStruct{CoreCount: 32, Family: standardDSv5}
+	VMSizeStandardD48sV5Struct = VMSizeStruct{CoreCount: 48, Family: standardDSv5}
 	VMSizeStandardD64sV5Struct = VMSizeStruct{CoreCount: 64, Family: standardDSv5}
 	VMSizeStandardD96sV5Struct = VMSizeStruct{CoreCount: 96, Family: standardDSv5}
 
@@ -670,6 +695,7 @@ var (
 	VMSizeStandardD8dsV5Struct  = VMSizeStruct{CoreCount: 8, Family: standardDDSv5}
 	VMSizeStandardD16dsV5Struct = VMSizeStruct{CoreCount: 16, Family: standardDDSv5}
 	VMSizeStandardD32dsV5Struct = VMSizeStruct{CoreCount: 32, Family: standardDDSv5}
+	VMSizeStandardD48dsV5Struct = VMSizeStruct{CoreCount: 48, Family: standardDDSv5}
 	VMSizeStandardD64dsV5Struct = VMSizeStruct{CoreCount: 64, Family: standardDDSv5}
 	VMSizeStandardD96dsV5Struct = VMSizeStruct{CoreCount: 96, Family: standardDDSv5}
 
@@ -786,9 +812,9 @@ var (
 	VMSizeStandardD64ldsV6Struct = VMSizeStruct{CoreCount: 64, Family: standardDLDSv6}
 	VMSizeStandardD96ldsV6Struct = VMSizeStruct{CoreCount: 96, Family: standardDLDSv6}
 
-	//Struct GPU nodes
-	//Struct the formatting of the ncasv3_t4 family is different.  This can be seen through a
-	//Struct az vm list-usage -l eastus
+	// Struct GPU nodes
+	// Struct the formatting of the ncasv3_t4 family is different.  This can be seen through a
+	// Struct az vm list-usage -l eastus
 	VMSizeStandardNC4asT4V3Struct  = VMSizeStruct{CoreCount: 4, Family: standardNCAS}
 	VMSizeStandardNC8asT4V3Struct  = VMSizeStruct{CoreCount: 8, Family: standardNCAS}
 	VMSizeStandardNC16asT4V3Struct = VMSizeStruct{CoreCount: 16, Family: standardNCAS}
@@ -889,14 +915,14 @@ type RegistryProfile struct {
 	Username string       `json:"username,omitempty"`
 	Password SecureString `json:"password,omitempty"`
 	// IssueDate is when the username/password for the registry was last updated.
-	IssueDate *date.Time `json:"issueDate,omitempty"`
+	IssueDate *time.Time `json:"issueDate,omitempty"`
 }
 
 // Install represents an install process
 type Install struct {
 	MissingFields
 
-	Now   time.Time    `json:"now,omitempty"`
+	Now   time.Time    `json:"now"`
 	Phase InstallPhase `json:"phase"`
 }
 
